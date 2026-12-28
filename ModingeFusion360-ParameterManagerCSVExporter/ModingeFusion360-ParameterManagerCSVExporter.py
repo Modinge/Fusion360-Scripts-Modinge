@@ -1,10 +1,14 @@
 import adsk.core, adsk.fusion, traceback
-import pathlib, webbrowser, csv, os
+import pathlib, webbrowser, csv, os, html
 
 handlers = []
 app = adsk.core.Application.get()
 ui = app.userInterface
 success_flag = False
+
+# Parameters that could not be imported in the last run (shown in the final window)
+import_errors = []
+last_action = 'export'
 
 # Custom Event ID
 CUSTOM_EVENT_ID = 'ModingeFusion360_Success_Trigger_Event'
@@ -44,6 +48,7 @@ def export_csv(only_favorites, delim_char):
     return False
 
 def import_csv():
+    import_errors.clear()
     design = adsk.fusion.Design.cast(app.activeProduct)
     if not design: return False
     
@@ -85,12 +90,14 @@ def import_csv():
                             param.expression = expr
                             param.comment = comment
                             param.isFavorite = is_fav
-                        except: pass
+                        except Exception as e:
+                            import_errors.append(f"{name} = {expr}: {e}")
                     else:
                         try:
                             new_p = design.userParameters.add(name, adsk.core.ValueInput.createByString(expr), unit, comment)
                             new_p.isFavorite = is_fav
-                        except: pass
+                        except Exception as e:
+                            import_errors.append(f"{name} = {expr} (new): {e}")
         return True
     return False
 
@@ -105,7 +112,7 @@ class SuccessTriggerHandler(adsk.core.CustomEventHandler):
 
 class MainCommandExecuteHandler(adsk.core.CommandEventHandler):
     def notify(self, args):
-        global success_flag
+        global success_flag, last_action
         try:
             inputs = args.command.commandInputs
             is_export = inputs.itemById('chk_export').value
@@ -115,6 +122,7 @@ class MainCommandExecuteHandler(adsk.core.CommandEventHandler):
             delim_selection = inputs.itemById('delim_format').selectedItem.name
             delim_char = ';' if 'Semicolon' in delim_selection else ','
             
+            last_action = 'export' if is_export else 'import'
             if is_export:
                 if export_csv(only_favs, delim_char): success_flag = True
             else:
@@ -247,8 +255,18 @@ class SuccessCommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
         cmd.isOKButtonVisible = False
         cmd.cancelButtonText = 'Close'
         
-        txt = '<b>Synchronization Successful! 🎉</b><br>The model has been updated correctly.'
-        args.command.commandInputs.addTextBoxCommandInput('s', '', txt, 3, True).isFullWidth = True
+        rows = 3
+        if last_action == 'export':
+            txt = '<b>Export Successful! 🎉</b><br>The parameters have been saved to the CSV file.'
+        elif not import_errors:
+            txt = '<b>Synchronization Successful! 🎉</b><br>The model has been updated correctly.'
+        else:
+            shown = ''.join(f'<li>{html.escape(e)}</li>' for e in import_errors[:8])
+            more = f'<br>... and {len(import_errors) - 8} more.' if len(import_errors) > 8 else ''
+            txt = (f'<b style="color:#d9534f;">Import finished with {len(import_errors)} error(s)</b><br>'
+                   f'The other parameters were updated. These could not be applied:<ul style="font-size: 11px;">{shown}</ul>{more}')
+            rows = 10
+        args.command.commandInputs.addTextBoxCommandInput('s', '', txt, rows, True).isFullWidth = True
         
         btn = args.command.commandInputs.addBoolValueInput('contact_success', '', False, '', True)
         btn.text = '📱 Contact Information'

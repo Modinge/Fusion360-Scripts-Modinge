@@ -3,10 +3,9 @@
 	"type":	"script",
 	"author":	"Rangel",
 	"description":	{
-		"":	""
+		"":	"Exports the whole design, components and bodies to STL, 3MF, F3D, STEP and IGES in organized folders. / Exporta el diseño completo, componentes y cuerpos a STL, 3MF, F3D, STEP e IGES en carpetas ordenadas."
 	},
-	"version":	"",
+	"version":	"1.2.0",
 	"supportedOS":	"windows|mac",
-	"editEnabled":	true,
-	"iconFilename":	"ScriptIcon.svg"
+	"editEnabled":	true
 }

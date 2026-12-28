@@ -1,8 +1,18 @@
-import adsk.core, adsk.fusion, traceback, os, pathlib, webbrowser
+import adsk.core, adsk.fusion, traceback, os, pathlib, webbrowser, html
 from datetime import datetime
 
 # Global list to keep event handlers active
 handlers = []
+
+# Results of the last export, shown in the final window
+report = {'ok': 0, 'errors': [], 'done': False}
+
+# Custom event used to open the final window once the main window has closed
+CUSTOM_EVENT_ID = 'ModingeFusion360Exporter_Success_Event'
+
+def clean_filename(text):
+    # Keep letters, numbers, spaces, '_' and '-' (removes characters Windows does not allow)
+    return "".join(c for c in str(text) if c.isalnum() or c in (' ', '_', '-')).strip()
 
 def run(context):
     ui = None
@@ -13,10 +23,6 @@ def run(context):
         if not design:
             ui.messageBox('No active design found.')
             return
-
-        cmdDef = ui.commandDefinitions.itemById('ModingeFusion360Exporter')
-        if not cmdDef:
-            cmdDef = ui.commandDefinitions.addButtonDefinition('ModingeFusion360Exporter', 'Export Files', '')
 
         # --- EVENT 1: MAIN CONFIGURATION WINDOW ---
         class DialogCreatedHandler(adsk.core.CommandCreatedEventHandler):
@@ -87,6 +93,10 @@ def run(context):
                     cmd.execute.add(onExecute)
                     handlers.append(onExecute)
 
+                    onDestroy = MainDestroyHandler()
+                    cmd.destroy.add(onDestroy)
+                    handlers.append(onDestroy)
+
                 except:
                     if ui: ui.messageBox('Error creating interface:\n{}'.format(traceback.format_exc()))
 
@@ -143,9 +153,10 @@ def run(context):
 
                     exportMgr = design.exportManager
 
+                    base_name = clean_filename(base_name) or 'Export'
                     global_suffix = ""
-                    if suffix: global_suffix += f" {suffix}"
-                    if date_val: global_suffix += f" -{date_val}"
+                    if suffix: global_suffix += f" {clean_filename(suffix)}"
+                    if date_val: global_suffix += f" -{clean_filename(date_val)}"
 
                     folder_paths = {}
                     for ext in formats_to_process:
@@ -156,68 +167,118 @@ def run(context):
                             os.makedirs(path_dir)
                         folder_paths[ext] = path_dir
 
-                    # 1. Exportar la Raíz / Ensamblaje Completo
+                    # Results of this run: exported files and failures (shown in the final window)
+                    report['ok'] = 0
+                    report['errors'] = []
+                    used_paths = set()
+
+                    def unique_path(ext, name):
+                        # Two parts with the same name must not overwrite each other: add _2, _3...
+                        candidate = os.path.join(folder_paths[ext], f"{name}{ext}")
+                        n = 2
+                        while candidate.lower() in used_paths:
+                            candidate = os.path.join(folder_paths[ext], f"{name}_{n}{ext}")
+                            n += 1
+                        used_paths.add(candidate.lower())
+                        return candidate
+
+                    def do_export(make_opts, full_path):
+                        try:
+                            exportMgr.execute(make_opts())
+                            report['ok'] += 1
+                        except Exception as e:
+                            report['errors'].append(f"{os.path.basename(full_path)}: {e}")
+                        adsk.doEvents()
+
+                    # 1. Export the Root / Complete Assembly
                     if exp_root:
                         file_name = f"{base_name}{global_suffix}"
+                        root = design.rootComponent
                         for ext in formats_to_process:
-                            full_path = os.path.join(folder_paths[ext], f"{file_name}{ext}")
-                            try:
-                                if ext == '.stl': opts = exportMgr.createSTLExportOptions(design.rootComponent, full_path)
-                                elif ext == '.3mf': opts = exportMgr.createC3MFExportOptions(design.rootComponent, full_path)
-                                elif ext == '.f3d': opts = exportMgr.createFusionArchiveExportOptions(full_path)
-                                elif ext == '.step': opts = exportMgr.createSTEPExportOptions(full_path, design.rootComponent)
-                                elif ext == '.iges': opts = exportMgr.createIGESExportOptions(full_path, design.rootComponent)
-                                exportMgr.execute(opts)
-                            except:
-                                continue
+                            full_path = unique_path(ext, file_name)
+                            if ext == '.stl': make = lambda fp=full_path: exportMgr.createSTLExportOptions(root, fp)
+                            elif ext == '.3mf': make = lambda fp=full_path: exportMgr.createC3MFExportOptions(root, fp)
+                            elif ext == '.f3d': make = lambda fp=full_path: exportMgr.createFusionArchiveExportOptions(fp)
+                            elif ext == '.step': make = lambda fp=full_path: exportMgr.createSTEPExportOptions(fp, root)
+                            elif ext == '.iges': make = lambda fp=full_path: exportMgr.createIGESExportOptions(fp, root)
+                            do_export(make, full_path)
 
-                    # 2. Exportar Componentes Individuales para STEP/IGES y Cuerpos para STL/3MF
+                    # 2. Export individual Components (STEP / IGES) and Bodies (STL / 3MF)
                     if exp_bodies:
-                        processed_components = []
                         for comp in design.allComponents:
-                            occurrences = design.rootComponent.allOccurrencesByComponent(comp)
-                            if occurrences.count == 0:
-                                continue
-                            
-                            assembly_visible = any(occ.isVisible for occ in occurrences)
-                            if not assembly_visible:
-                                continue
+                            is_root = (comp == design.rootComponent)
+                            if not is_root:
+                                occurrences = design.rootComponent.allOccurrencesByComponent(comp)
+                                if occurrences.count == 0:
+                                    continue
+                                if not any(occ.isVisible for occ in occurrences):
+                                    continue
 
-                            comp_name = "".join([c for c in comp.name if c.isalnum() or c in (' ', '_', '-')])
-
-                            # Exportar Componente completo para formatos CAD (STEP / IGES)
-                            if comp != design.rootComponent and comp not in processed_components:
-                                processed_components.append(comp)
-                                cad_file_name = f"{comp_name}{global_suffix}"
+                                # Complete component for CAD formats (STEP / IGES)
+                                cad_file_name = f"{clean_filename(comp.name)}{global_suffix}"
                                 for ext in ['.step', '.iges']:
                                     if ext in formats_to_process:
-                                        full_path = os.path.join(folder_paths[ext], f"{cad_file_name}{ext}")
-                                        try:
-                                            if ext == '.step': opts = exportMgr.createSTEPExportOptions(full_path, comp)
-                                            elif ext == '.iges': opts = exportMgr.createIGESExportOptions(full_path, comp)
-                                            exportMgr.execute(opts)
-                                        except:
-                                            continue
+                                        full_path = unique_path(ext, cad_file_name)
+                                        if ext == '.step': make = lambda fp=full_path, c=comp: exportMgr.createSTEPExportOptions(fp, c)
+                                        else: make = lambda fp=full_path, c=comp: exportMgr.createIGESExportOptions(fp, c)
+                                        do_export(make, full_path)
 
-                            # Exportar Cuerpos individuales para formatos de malla (STL / 3MF)
+                            # Individual bodies for mesh formats (STL / 3MF).
+                            # Bodies placed directly in the root are included too.
                             for body in comp.bRepBodies:
-                                if body.isVisible:
-                                    body_name = "".join([c for c in f"{comp.name}_{body.name}" if c.isalnum() or c in (' ', '_', '-')])
-                                    body_file_name = f"{body_name}{global_suffix}"
-                                    for ext in ['.stl', '.3mf']:
-                                        if ext in formats_to_process:
-                                            full_path = os.path.join(folder_paths[ext], f"{body_file_name}{ext}")
-                                            try:
-                                                if ext == '.stl': opts = exportMgr.createSTLExportOptions(body, full_path)
-                                                elif ext == '.3mf': opts = exportMgr.createC3MFExportOptions(body, full_path)
-                                                exportMgr.execute(opts)
-                                            except:
-                                                continue
+                                if not body.isVisible:
+                                    continue
+                                body_name = body.name if is_root else f"{comp.name}_{body.name}"
+                                body_file_name = f"{clean_filename(body_name)}{global_suffix}"
+                                for ext in ['.stl', '.3mf']:
+                                    if ext in formats_to_process:
+                                        full_path = unique_path(ext, body_file_name)
+                                        if ext == '.stl': make = lambda fp=full_path, b=body: exportMgr.createSTLExportOptions(b, fp)
+                                        else: make = lambda fp=full_path, b=body: exportMgr.createC3MFExportOptions(b, fp)
+                                        do_export(make, full_path)
 
-                    show_success_dialog(ui)
+                    # The final window opens when this window closes (see MainDestroyHandler)
+                    report['done'] = True
 
                 except:
                     if ui: ui.messageBox('Error exporting:\n{}'.format(traceback.format_exc()))
+
+        class MainDestroyHandler(adsk.core.CommandEventHandler):
+            def __init__(self):
+                super().__init__()
+            def notify(self, args):
+                try:
+                    if report.get('done'):
+                        report['done'] = False
+                        app.fireCustomEvent(CUSTOM_EVENT_ID)
+                    else:
+                        adsk.terminate()
+                except:
+                    pass
+
+        class SuccessTriggerHandler(adsk.core.CustomEventHandler):
+            def __init__(self):
+                super().__init__()
+            def notify(self, args):
+                try:
+                    show_success_dialog(ui)
+                except:
+                    if ui: ui.messageBox('Error:\n{}'.format(traceback.format_exc()))
+                    adsk.terminate()
+
+        # Clean start: remove what a previous run may have left registered,
+        # so running the script twice does not duplicate windows.
+        for old_id in ('ModingeFusion360Exporter', 'ModingeFusion360Exporter_Final'):
+            old_def = ui.commandDefinitions.itemById(old_id)
+            if old_def: old_def.deleteMe()
+        cmdDef = ui.commandDefinitions.addButtonDefinition('ModingeFusion360Exporter', 'Export Files', '')
+
+        try: app.unregisterCustomEvent(CUSTOM_EVENT_ID)
+        except: pass
+        custom_event = app.registerCustomEvent(CUSTOM_EVENT_ID)
+        onSuccessTrigger = SuccessTriggerHandler()
+        custom_event.add(onSuccessTrigger)
+        handlers.append(onSuccessTrigger)
 
         onCommandCreated = DialogCreatedHandler()
         cmdDef.commandCreated.add(onCommandCreated)
@@ -229,48 +290,84 @@ def run(context):
         if ui: ui.messageBox('Error:\n{}'.format(traceback.format_exc()))
 
 def show_success_dialog(ui):
-    try:
-        cmdDefFinal = ui.commandDefinitions.itemById('ModingeFusion360Exporter_Final')
-        if not cmdDefFinal:
-            cmdDefFinal = ui.commandDefinitions.addButtonDefinition('ModingeFusion360Exporter_Final', 'Process Completed', '')
+    cmdDefFinal = ui.commandDefinitions.itemById('ModingeFusion360Exporter_Final')
+    if cmdDefFinal: cmdDefFinal.deleteMe()
+    cmdDefFinal = ui.commandDefinitions.addButtonDefinition('ModingeFusion360Exporter_Final', 'Process Completed', '')
 
-        class FinalDialogCreatedHandler(adsk.core.CommandCreatedEventHandler):
-            def __init__(self):
-                super().__init__()
-            def notify(self, args):
-                cmd = args.command
-                cmd.okButtonText = 'Close'
-                inputs = cmd.commandInputs
+    class FinalDialogCreatedHandler(adsk.core.CommandCreatedEventHandler):
+        def __init__(self):
+            super().__init__()
+        def notify(self, args):
+            cmd = args.command
+            cmd.isOKButtonVisible = False
+            cmd.cancelButtonText = 'Close'
+            inputs = cmd.commandInputs
 
+            errors = report['errors']
+            if not errors:
                 html_msg = (
                     '<div align="center">'
                     '<p style="font-size: 13px;"><b>Export Successful!</b></p>'
-                    '<p>The files have been correctly organized.</p>'
+                    f'<p>{report["ok"]} files have been correctly organized.</p>'
                     '<p style="font-size: 11px;">If you have any questions or need technical support, feel free to contact me.</p>'
                     '</div>'
                 )
-                txt = inputs.addTextBoxCommandInput('txt_final', '', html_msg, 4, True)
-                txt.isFullWidth = True
+                rows = 4
+            else:
+                shown = ''.join(f'<li>{html.escape(e)}</li>' for e in errors[:8])
+                more = f'<p>... and {len(errors) - 8} more.</p>' if len(errors) > 8 else ''
+                html_msg = (
+                    '<div>'
+                    f'<p style="font-size: 13px; color:#d9534f;"><b>Export finished with {len(errors)} error(s)</b></p>'
+                    f'<p>{report["ok"]} files exported. These could not be exported:</p>'
+                    f'<ul style="font-size: 11px;">{shown}</ul>{more}'
+                    '<p style="font-size: 11px;">If you need technical support, feel free to contact me.</p>'
+                    '</div>'
+                )
+                rows = 10
+            txt = inputs.addTextBoxCommandInput('txt_final', '', html_msg, rows, True)
+            txt.isFullWidth = True
 
-                btn_final = inputs.addBoolValueInput('btn_link_final', '', False, '', False)
-                btn_final.text = '📱 Contact Information'
-                btn_final.isFullWidth = True
+            btn_final = inputs.addBoolValueInput('btn_link_final', '', False, '', False)
+            btn_final.text = '📱 Contact Information'
+            btn_final.isFullWidth = True
 
-                onInputChangedFinal = UIInputChangedFinalHandler()
-                cmd.inputChanged.add(onInputChangedFinal)
-                handlers.append(onInputChangedFinal)
+            onInputChangedFinal = UIInputChangedFinalHandler()
+            cmd.inputChanged.add(onInputChangedFinal)
+            handlers.append(onInputChangedFinal)
 
-        class UIInputChangedFinalHandler(adsk.core.InputChangedEventHandler):
-            def __init__(self):
-                super().__init__()
-            def notify(self, args):
-                if args.input.id == 'btn_link_final':
-                    webbrowser.open('https://lnk.bio/ModInge')
+            onDestroyFinal = FinalDestroyHandler()
+            cmd.destroy.add(onDestroyFinal)
+            handlers.append(onDestroyFinal)
 
-        onCreatedFinal = FinalDialogCreatedHandler()
-        cmdDefFinal.commandCreated.add(onCreatedFinal)
-        handlers.append(onCreatedFinal)
-        cmdDefFinal.execute()
+    class UIInputChangedFinalHandler(adsk.core.InputChangedEventHandler):
+        def __init__(self):
+            super().__init__()
+        def notify(self, args):
+            if args.input.id == 'btn_link_final':
+                webbrowser.open('https://lnk.bio/ModInge')
 
+    class FinalDestroyHandler(adsk.core.CommandEventHandler):
+        def __init__(self):
+            super().__init__()
+        def notify(self, args):
+            # Closing the final window ends the script
+            adsk.terminate()
+
+    onCreatedFinal = FinalDialogCreatedHandler()
+    cmdDefFinal.commandCreated.add(onCreatedFinal)
+    handlers.append(onCreatedFinal)
+    cmdDefFinal.execute()
+
+def stop(context):
+    try:
+        app = adsk.core.Application.get()
+        ui = app.userInterface
+        try: app.unregisterCustomEvent(CUSTOM_EVENT_ID)
+        except: pass
+        for old_id in ('ModingeFusion360Exporter', 'ModingeFusion360Exporter_Final'):
+            old_def = ui.commandDefinitions.itemById(old_id)
+            if old_def: old_def.deleteMe()
+        handlers.clear()
     except:
         pass
