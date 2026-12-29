@@ -29,6 +29,11 @@
 
 🇪🇸 **ESP:** Un script que exporta todos los parámetros (nombre, valor, ecuación) a un archivo de Excel (.csv). El diseñador los edita cómodamente en Excel, y otro botón del script los importa de vuelta a Fusion actualizando todo el modelo.
 
+### 3. ModInge Exporter (internal use / uso interno)
+🇬🇧 **ENG:** Side panel with the ModInge identity. Pick a client project or a store model, and it exports with the file names and folders of the ModInge identity manual (`MOD-AAAA-NNN_Pieza_vNN`), picks the next version by itself and moves older versions to `99_Archivo` (nothing is deleted). Made for ModInge's own folders.
+
+🇪🇸 **ESP:** Panel lateral con la identidad ModInge. Eliges un proyecto o un modelo de tienda y exporta con los nombres y carpetas del manual de identidad (`MOD-AAAA-NNN_Pieza_vNN`), calcula la versión siguiente y mueve las anteriores a `99_Archivo` (no se borra nada). Pensado para las carpetas de ModInge. Ver `ModingeExportador/LEEME.txt`.
+
 ---
 
 ## ⚙️ How to Install / Cómo Instalar

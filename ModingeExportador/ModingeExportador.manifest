@@ -1,0 +1,11 @@
+{
+	"autodeskProduct":	"Fusion",
+	"type":	"script",
+	"author":	"Rangel",
+	"description":	{
+		"":	"ModInge internal exporter: panel with the ModInge identity, project list, automatic version and file names from the identity manual (MOD-AAAA-NNN_Pieza_vNN). Old versions go to 99_Archivo. / Exportador interno de ModInge: panel con la identidad ModInge, lista de proyectos, versión automática y nombres del manual. Las versiones anteriores van a 99_Archivo."
+	},
+	"version":	"1.2.0",
+	"supportedOS":	"windows|mac",
+	"editEnabled":	true
+}
