@@ -274,7 +274,8 @@ def run(context):
         anterior = ui.palettes.itemById(PALETA_ID)
         if anterior:
             anterior.deleteMe()
-        html = os.path.join(CARPETA, 'recursos', 'panel.html')
+        # Fusion necesita la ruta con «/»: con «\\» de Windows sale ERR_INVALID_URL
+        html = os.path.join(CARPETA, 'recursos', 'panel.html').replace('\\', '/')
         paleta = ui.palettes.add(PALETA_ID, 'Exportador ModInge', html, True, True, True, 440, 860)
         paleta.dockingState = adsk.core.PaletteDockingStates.PaletteDockStateRight
 
