@@ -1,91 +1,117 @@
 <div align="center">
-  <img src="ModingeFusion360Exporter/recursos/MODINGE-logo-19.png" alt="MODINGE Logo" width="250">
-  
-  <h2><b>Fusion 360 Professional Scripts Toolbox</b></h2>
+  <img src="ModingeFusion360Exporter/recursos/MODINGE-logo-19.png" alt="ModInge" width="250">
+
+  <h2><b>Autodesk Fusion Scripts Toolbox</b></h2>
   <p>Precisión • Prototipado • Diseño CAD/CAM</p>
-  
+
   <p>
-    <a href="https://lnk.bio/ModInge">🌐 Portfolio & Links</a> &nbsp;&nbsp;•&nbsp;&nbsp;
-    <a href="https://www.instagram.com/_modinge_/">📸 Instagram</a> &nbsp;&nbsp;•&nbsp;&nbsp;
-    <a href="https://www.linkedin.com/in/rangel-díaz-savón/">💼 LinkedIn</a> 
+    <a href="https://lnk.bio/ModInge">Portfolio & Links</a> &nbsp;&nbsp;•&nbsp;&nbsp;
+    <a href="https://www.instagram.com/_modinge_/">Instagram</a> &nbsp;&nbsp;•&nbsp;&nbsp;
+    <a href="https://www.linkedin.com/in/rangel-díaz-savón/">LinkedIn</a>
   </p>
 </div>
 
 ---
 
-🇬🇧 **English:** A curated collection of productivity scripts and add-ins for Autodesk Fusion 360, developed by MODINGE for mechanical designers and engineers.
+🇬🇧 **English:** A collection of productivity scripts for Autodesk Fusion (formerly Fusion 360), developed by ModInge for mechanical designers and engineers.
 
-🇪🇸 **Español:** Una colección de scripts y complementos de productividad para Autodesk Fusion 360, desarrollados por MODINGE para diseñadores e ingenieros mecánicos.
+🇪🇸 **Español:** Una colección de scripts de productividad para Autodesk Fusion (antes Fusion 360), desarrollados por ModInge para diseñadores e ingenieros mecánicos.
 
-## 🛠️ Catalog of Scripts / Catálogo de Herramientas
+## Catalog / Catálogo
+
+| Script | ENG | ESP | Version |
+|---|---|---|---|
+| [`ModingeFusion360Exporter`](ModingeFusion360Exporter) | Export the design, components and bodies to several formats in organized folders. | Exporta diseño, componentes y cuerpos a varios formatos en carpetas ordenadas. | 1.2.0 |
+| [`ModingeFusion360-ParameterManagerCSVExporter`](ModingeFusion360-ParameterManagerCSVExporter) | Edit all parameters in Excel (.csv) and load them back into Fusion. | Edita todos los parámetros en Excel (.csv) y cárgalos de vuelta en Fusion. | 1.2.0 |
+| [`ModingeExportador`](ModingeExportador) | ModInge internal exporter: project list, automatic version and identity-manual file names. | Exportador interno de ModInge: lista de proyectos, versión automática y nombres del manual de identidad. | 1.2.0 |
+
+---
 
 ### 1. Modinge Fusion 360 Exporter
-🇬🇧 **ENG:** Export your entire root design or individual bodies into multiple formats (.stl, .step, .f3d, etc.) automatically into organized folders.
+🇬🇧 **ENG:** Export your entire root design, each component or each body into multiple formats (STL, 3MF, STEP, IGES, F3D) automatically, in one folder per format. Optional suffix and date in the file names.
 
-🇪🇸 **ESP:** Exporta tu diseño raíz completo o cuerpos individuales en múltiples formatos (.stl, .step, .f3d, etc.) automáticamente en carpetas organizadas.
+🇪🇸 **ESP:** Exporta tu diseño completo, cada componente o cada cuerpo en varios formatos (STL, 3MF, STEP, IGES, F3D) automáticamente, en una carpeta por formato. Sufijo y fecha opcionales en el nombre.
 
-### 2. Modinge Fusion360-Parameter Manager CSV Exporter
-🇬🇧 **ENG:** A script that exports all parameters (name, value, equation) to an Excel file (.csv). The designer comfortably edits them in Excel, and another script button imports them back into Fusion, updating the entire model.
+### 2. Modinge Fusion 360 Parameter Manager CSV Exporter
+🇬🇧 **ENG:** Exports all parameters (name, value, equation) to a .csv file. Edit them comfortably in Excel, then import them back and the whole model updates. If a parameter can't be imported, the script lists it instead of failing silently.
 
-🇪🇸 **ESP:** Un script que exporta todos los parámetros (nombre, valor, ecuación) a un archivo de Excel (.csv). El diseñador los edita cómodamente en Excel, y otro botón del script los importa de vuelta a Fusion actualizando todo el modelo.
+🇪🇸 **ESP:** Exporta todos los parámetros (nombre, valor, ecuación) a un archivo .csv. Los editas cómodamente en Excel, los importas de vuelta y todo el modelo se actualiza. Si algún parámetro no se puede importar, el script te dice cuál.
 
-### 3. ModInge Exporter (internal use / uso interno)
-🇬🇧 **ENG:** Side panel with the ModInge identity. Pick a client project or a store model, and it exports with the file names and folders of the ModInge identity manual (`MOD-AAAA-NNN_Pieza_vNN`), picks the next version by itself and moves older versions to `99_Archivo` (nothing is deleted). Made for ModInge's own folders.
+### 3. ModInge Exporter / Exportador ModInge (internal use / uso interno)
 
-🇪🇸 **ESP:** Panel lateral con la identidad ModInge. Eliges un proyecto o un modelo de tienda y exporta con los nombres y carpetas del manual de identidad (`MOD-AAAA-NNN_Pieza_vNN`), calcula la versión siguiente y mueve las anteriores a `99_Archivo` (no se borra nada). Pensado para las carpetas de ModInge. Ver `ModingeExportador/LEEME.txt`.
+<p align="center">
+  <img src="docs/exportador-modinge-claro.png" alt="Panel del Exportador ModInge, tema claro" width="300">
+  &nbsp;&nbsp;
+  <img src="docs/exportador-modinge-oscuro.png" alt="Panel del Exportador ModInge, tema oscuro" width="300">
+</p>
+
+🇬🇧 **ENG:** A side panel with the ModInge identity (light and dark theme). Pick a client project or a store model (Cults3D, QvaPay), or any other folder, and it exports with the file names and folders of the ModInge identity manual. Built for ModInge's own folder structure; the interface is in Spanish.
+
+- Next version found automatically (highest existing `vNN` + 1), or repeat the last one, or type any version.
+- Optional date right after the version, in ISO format (`_2026-12-29`).
+- Whole design, component by component (all formats) and body by body (STL/3MF). Hidden parts are skipped.
+- Before exporting, older files of that part are moved to `99_Archivo`. **Nothing is ever deleted or overwritten.**
+- The design remembers its project, part name and formats for next time.
+
+🇪🇸 **ESP:** Panel lateral con la identidad ModInge (tema claro y oscuro). Eliges un proyecto de cliente, un modelo de tienda (Cults3D, QvaPay) u otra carpeta, y exporta con los nombres y carpetas del manual de identidad de ModInge.
+
+- Versión siguiente automática (la mayor `vNN` + 1), o repetir la última, o escribir la que quieras.
+- Fecha opcional justo después de la versión, en formato AAAA-MM-DD (`_2026-12-29`).
+- Pieza completa, componente por componente (todos los formatos) y cuerpo por cuerpo (STL/3MF). Lo oculto no se exporta.
+- Antes de exportar, los archivos anteriores de esa pieza pasan a `99_Archivo`. **Nunca se borra ni se sobrescribe nada.**
+- El diseño recuerda su proyecto, pieza y formatos para la próxima vez.
+
+| | File name / Nombre | Folder / Carpeta |
+|---|---|---|
+| Client project / Proyecto | `MOD-2026-010_Sillin_v04_2026-12-29.step` | `01_CAD\STEP` |
+| Component / Componente | `MOD-2026-010_Sillin-Carcasa_v04.stl` | `02_Fabricacion\STL` |
+| Store model / Tienda | `ModInge_Ford-Fusion-Snorkel_v01.3mf` | model folder / carpeta del modelo |
+
+Default folders / Carpetas por defecto: `D:\Freelance`, `D:\ModInge\panel\datos`, `D:\ModInge\modelos-cults3d`, `D:\ModInge\modelos-qvapay`. To use other ones, copy `ajustes.ejemplo.json` as `ajustes.json`. / Para usar otras, copia `ajustes.ejemplo.json` como `ajustes.json`. More / Más: [`ModingeExportador/LEEME.txt`](ModingeExportador/LEEME.txt).
 
 ---
 
-## ⚙️ How to Install / Cómo Instalar
+## How to Install / Cómo Instalar
 
-🇬🇧 **ENGLISH INSTRUCTIONS**
-1. Go to the **Releases** section on the right side of this page.
-2. Download the latest `.zip` file and extract it.
-3. Open Autodesk Fusion 360.
-4. Go to `UTILITIES` > `ADD-INS` > `Scripts and Add-Ins` (or press `Shift + S`).
-5. Select the **Scripts** tab and click the green **[+]** icon next to "My Scripts".
-6. Navigate to the extracted folder and select the specific script folder (e.g., `ModingeFusion360Exporter`).
-7. Click **Run** to use it!
+🇬🇧 **ENGLISH**
+1. Download the latest `.zip` from **Releases** (right side of this page) and extract it, or clone the repository with GitHub Desktop.
+2. Open Autodesk Fusion and press `Shift + S` (`UTILITIES` > `ADD-INS` > `Scripts and Add-Ins`).
+3. In the **Scripts** tab, click the green **[+]** next to "My Scripts".
+4. Select the script folder (e.g. `ModingeExportador`). The folder name must stay the same as the `.py` file.
+5. Click **Run**.
 
-<br>
+🇪🇸 **ESPAÑOL**
+1. Descarga el último `.zip` de **Releases** (a la derecha de esta página) y descomprímelo, o clona el repositorio con GitHub Desktop.
+2. Abre Autodesk Fusion y pulsa `Shift + S` (`UTILIDADES` > `COMPLEMENTOS` > `Scripts y complementos`).
+3. En la pestaña **Scripts**, haz clic en el **[+]** verde junto a "Mis scripts".
+4. Elige la carpeta del script (ej. `ModingeExportador`). La carpeta debe llamarse igual que el archivo `.py`.
+5. Haz clic en **Ejecutar**.
 
-🇪🇸 **INSTRUCCIONES EN ESPAÑOL**
-1. Ve a la sección **Releases** en la parte derecha de esta página.
-2. Descarga el último archivo `.zip` y descomprímelo.
-3. Abre Autodesk Fusion 360.
-4. Ve a `UTILIDADES` > `COMPLEMENTOS` > `Scripts y complementos` (o presiona `Shift + S`).
-5. Selecciona la pestaña **Scripts** y haz clic en el icono verde **[+]** junto a "Mis scripts".
-6. Navega hasta la carpeta extraída y selecciona la carpeta específica del script (ej. `ModingeFusion360Exporter`).
-7. Haz clic en **Ejecutar** para usarlo.
+---
 
-## 🚀 What's New in the Latest Update
+## What's New / Novedades
 
-* **New text fields (Suffix and Date):** You can now add a custom suffix and the current date directly from the UI. These will be automatically applied to your exported file names.
-* **Lightning-fast exports:** Folder creation logic has been optimized. Format-specific folders are now generated only once at the beginning of the process, drastically reducing total export time, especially for multi-body assemblies.
-* **Smart organization:** Files maintain the `BaseName + Suffix + Date` structure and are neatly saved within their respective format folders (`STL`, `STEP`, `3MF`, etc.).
+**ModingeExportador 1.2.0 (new / nuevo)**
+- 🇬🇧 First release: identity-manual names, automatic version, `99_Archivo`, component by component, optional date, other folder, typed version.
+- 🇪🇸 Primera versión: nombres del manual, versión automática, `99_Archivo`, componente por componente, fecha opcional, otra carpeta, versión escrita a mano.
 
-## 🚀 Novedades 
+**ModingeFusion360Exporter 1.2.0**
+- 🇬🇧 STEP and IGES now export each component on its own instead of repeating the whole assembly. Bodies on the root component are included. Two bodies with the same name no longer overwrite each other. Errors are listed at the end instead of a false "Export Successful". Suffix and date fields; folders created once at the start for faster exports.
+- 🇪🇸 STEP e IGES exportan cada componente por separado en lugar de repetir todo el ensamble. Se incluyen los cuerpos del componente raíz. Dos cuerpos con el mismo nombre ya no se pisan. Los errores se listan al final en lugar de un falso «Export Successful». Campos de sufijo y fecha; las carpetas se crean una sola vez al inicio, así exporta más rápido.
 
-* **Nuevos campos de texto (Sufijo y Fecha):** Ahora puedes añadir un sufijo personalizado y la fecha actual directamente desde la interfaz. Estos se aplicarán automáticamente a los nombres de tus archivos exportados.
-* **Exportación ultra rápida:** Se optimizó la lógica de creación de carpetas. Ahora las carpetas por formato se generan una sola vez al inicio del proceso, lo que reduce drásticamente el tiempo total de exportación, especialmente en ensamblajes con muchos cuerpos.
-* **Organización inteligente:** Los archivos mantienen la estructura `NombreBase + Sufijo + Fecha` y se guardan de forma limpia dentro de sus respectivas carpetas por formato (`STL`, `STEP`, `3MF`, etc.).
+**ModingeFusion360-ParameterManagerCSVExporter 1.2.0**
+- 🇬🇧 Import reports the parameters that could not be updated.
+- 🇪🇸 Al importar, indica qué parámetros no se pudieron actualizar.
 
-  ## 🚀 Novedades de la última actualización
+---
 
-* 🇪🇸 Español
-Corrección en STEP e IGES: Ahora los formatos CAD neutrales exportan correctamente cada componente individual de forma independiente en lugar de repetir todo el ensamblaje.
+## License / Licencia
 
-Nuevos campos (Sufijo y Fecha): Añade sufijos personalizados y fecha automática desde la interfaz.
+Code under the [MIT License](LICENSE). The fonts in `ModingeExportador/recursos/fuentes` (Jost, IBM Plex Sans, IBM Plex Mono) are under the SIL Open Font License; their license files are in the same folder.
 
-Optimización de velocidad: Creación global de carpetas para un proceso ultra rápido.
+Código bajo [licencia MIT](LICENSE). Las tipografías de `ModingeExportador/recursos/fuentes` (Jost, IBM Plex Sans, IBM Plex Mono) tienen licencia SIL Open Font License; sus licencias están en la misma carpeta.
 
-🇬🇧 English
-STEP & IGES Fix: Neutral CAD formats now correctly export each individual component independently instead of duplicating the whole assembly.
-
-New fields (Suffix & Date): Add custom suffixes and automatic dates directly from the UI.
-
-Speed optimization: Global folder creation for a lightning-fast export process.
 ---
 <div align="center">
-  <i>Developed by Ing. Rangel Díaz Savón | MODINGE</i>
+  <i>Developed by Ing. Rangel Díaz Savón | ModInge</i>
 </div>
