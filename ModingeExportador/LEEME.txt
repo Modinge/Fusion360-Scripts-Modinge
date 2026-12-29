@@ -1,0 +1,25 @@
+EXPORTADOR MODINGE (uso interno)  ·  v1.0.0
+============================================
+
+Qué hace
+- Abre un panel a la derecha de Fusion con la identidad de ModInge (tema claro/oscuro).
+- Eliges el destino: Proyecto (D:\Freelance\MOD-...), Cults3D o QvaPay.
+- Calcula la versión sola: la mayor vNN que ya exista + 1 (o «Repetir» la última).
+- Pone los nombres del manual de identidad (10.1 y 10.3):
+    Proyecto:  MOD-AAAA-NNN_Pieza_vNN.ext   (cuerpos: MOD-AAAA-NNN_Pieza-Cuerpo_vNN.ext)
+               STEP/IGES/F3D en 01_CAD\<EXT>, STL/3MF en 02_Fabricacion\<EXT>
+    Tiendas:   ModInge_Pieza_vNN.ext        (cuerpos: ModInge_Pieza_vNN_Cuerpo.ext)
+- Antes de exportar, los archivos anteriores de ESA pieza se mueven a 99_Archivo
+  (misma estructura) o a «versiones-anteriores» en las tiendas. Nada se borra.
+  Si ya hay uno igual en el archivo, se guarda como _copia-02, _copia-03...
+- El diseño recuerda su proyecto, pieza y formatos para la próxima vez.
+
+Cómo instalarlo
+1. En GitHub Desktop: Fetch origin → Pull origin.
+2. En Fusion: Shift+S → pestaña Scripts → «+» → elige la carpeta
+   D:\ModInge\Scripts\Fusion360-Scripts-Modinge\ModingeExportador
+3. Abre un diseño y pulsa Ejecutar.
+
+Si tus carpetas cambian, copia ajustes.ejemplo.json como ajustes.json y cambia las rutas.
+
+Contacto: https://lnk.bio/ModInge
