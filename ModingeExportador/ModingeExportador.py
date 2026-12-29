@@ -11,7 +11,10 @@ import adsk.core, adsk.fusion, traceback, os, sys, json, datetime, webbrowser
 CARPETA = os.path.dirname(os.path.realpath(__file__))
 if CARPETA not in sys.path:
     sys.path.insert(0, CARPETA)
+import importlib  # noqa: E402
 import nucleo  # noqa: E402
+# Fusion deja Python abierto entre ejecuciones: sin esto seguiría usando el nucleo.py viejo
+nucleo = importlib.reload(nucleo)
 
 PALETA_ID = 'ModingeExportadorPanel'
 GRUPO_ATRIB = 'ModInge'
