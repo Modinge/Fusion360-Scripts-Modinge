@@ -1,4 +1,4 @@
-EXPORTADOR MODINGE (uso interno)  ·  v1.0.0
+EXPORTADOR MODINGE (uso interno)  ·  v1.1.0
 ============================================
 
 Qué hace
@@ -9,6 +9,16 @@ Qué hace
     Proyecto:  MOD-AAAA-NNN_Pieza_vNN.ext   (cuerpos: MOD-AAAA-NNN_Pieza-Cuerpo_vNN.ext)
                STEP/IGES/F3D en 01_CAD\<EXT>, STL/3MF en 02_Fabricacion\<EXT>
     Tiendas:   ModInge_Pieza_vNN.ext        (cuerpos: ModInge_Pieza_vNN_Cuerpo.ext)
+- Puedes escribir otra versión a mano en «Otra: v__».
+- Con el botón de carpeta, al lado de la lista, eliges otra carpeta. Si su nombre empieza
+  por MOD-AAAA-NNN se usa ese código; si no, el del proyecto elegido o ninguno (Pieza_vNN).
+- Qué exportar:
+    Pieza completa              todo el diseño en un archivo por formato.
+    Componente por componente   un archivo por componente visible, en TODOS los formatos
+                                (STEP, IGES, F3D, STL, 3MF): MOD-AAAA-NNN_Pieza-Componente_vNN.
+    Cuerpo por cuerpo           un STL/3MF por cuerpo visible: Pieza-Componente-Cuerpo.
+                                (STEP/IGES/F3D no se pueden sacar por cuerpo suelto en Fusion.)
+  Lo que está oculto no se exporta. Un componente repetido sale una sola vez.
 - Antes de exportar, los archivos anteriores de ESA pieza se mueven a 99_Archivo
   (misma estructura) o a «versiones-anteriores» en las tiendas. Nada se borra.
   Si ya hay uno igual en el archivo, se guarda como _copia-02, _copia-03...

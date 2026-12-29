@@ -85,6 +85,25 @@ def cuerpos_visibles(d):
     return res
 
 
+def componentes_visibles(d):
+    """Componentes del ensamble (sin la raíz) con alguna aparición visible, una vez cada uno.
+    Devuelve (nombre limpio único, componente, primera aparición visible)."""
+    res, usados = [], set()
+    for comp in d.allComponents:
+        if comp == d.rootComponent:
+            continue
+        occs = [o for o in d.rootComponent.allOccurrencesByComponent(comp) if o.isVisible]
+        if not occs:
+            continue
+        base = nucleo.limpiar(comp.name) or 'Componente'
+        unico, n = base, 2
+        while unico.lower() in usados:
+            unico, n = '%s-%d' % (base, n), n + 1
+        usados.add(unico.lower())
+        res.append((unico, comp, occs[0]))
+    return res
+
+
 # ---------------------------------------------------------------- acciones del panel
 
 def base_de(cfg, p):
@@ -108,9 +127,13 @@ def accion_iniciar(_):
         'diseno': nombre_diseno,
         'pieza_sugerida': nucleo.limpiar(nombre_diseno.split(' v')[0]) if nombre_diseno else '',
         'cuerpos': [n for n, _ in cuerpos_visibles(d)] if d else [],
+        'componentes': [n for n, _, _ in componentes_visibles(d)] if d else [],
         'hay_diseno': bool(d),
         'fecha': datetime.date.today().isoformat(),
         'autor': cfg['autor'],
+        'raiz_freelance': cfg['freelance'],
+        'raiz_cults3d': cfg['cults3d'],
+        'raiz_qvapay': cfg['qvapay'],
     }
 
 
@@ -120,23 +143,33 @@ def preparar(p):
     pieza = nucleo.limpiar(p.get('pieza'))
     base = base_de(cfg, dict(p, pieza=pieza))
     codigo = p.get('codigo', '')
+    if destino == 'cliente' and base and (p.get('carpeta_libre') or not codigo):
+        m = nucleo.RE_PROYECTO.match(os.path.basename(os.path.normpath(base)))
+        codigo = m.group(1) if m else codigo  # otra carpeta: el código sale de su nombre si lo tiene
     existentes = nucleo.versiones_existentes(destino, base, codigo, pieza) if pieza else []
-    if destino == 'tienda':
+    manual = str(p.get('version_manual') or '').strip().lower().lstrip('v')
+    if manual.isdigit() and int(manual) > 0:
+        version = int(manual)
+    elif destino == 'tienda':
         version = int(p.get('version_modelo') or 1)
     else:
         siguiente = (max(existentes) + 1) if existentes else 1
         version = siguiente if p.get('modo_version', 'nueva') == 'nueva' else (max(existentes) if existentes else 1)
-    cuerpos = []
+    cuerpos, componentes = [], []
     if p.get('por_cuerpos') and diseno():
         cuerpos = [n for n, _ in cuerpos_visibles(diseno())]
+    if p.get('por_componentes') and diseno():
+        componentes = [n for n, _, _ in componentes_visibles(diseno())]
     plan = nucleo.planificar(destino, base, codigo, pieza, version, p.get('formatos', []),
-                             completa=p.get('completa', True), cuerpos=cuerpos)
+                             completa=p.get('completa', True), cuerpos=cuerpos, componentes=componentes)
+    plan['codigo'] = codigo
     return cfg, destino, pieza, base, version, existentes, plan
 
 
 def accion_plan(p):
     _, destino, pieza, base, version, existentes, plan = preparar(p)
     return {'pieza': pieza, 'base': base, 'version': nucleo.texto_version(version),
+            'codigo': plan.get('codigo', ''),
             'existentes': [nucleo.texto_version(v) for v in existentes],
             'archivos': [a['relativa'] for a in plan['archivos']],
             'archivar': [a['relativa'] for a in plan['archivar']],
@@ -168,6 +201,7 @@ def accion_exportar(p):
     em = d.exportManager
     root = d.rootComponent
     por_nombre = dict(cuerpos_visibles(d)) if p.get('por_cuerpos') else {}
+    por_comp = {n: (c, o) for n, c, o in componentes_visibles(d)} if p.get('por_componentes') else {}
     hechos = []
     total = len(plan['archivos'])
     for i, a in enumerate(plan['archivos'], 1):
@@ -178,18 +212,24 @@ def accion_exportar(p):
             continue
         try:
             os.makedirs(os.path.dirname(ruta), exist_ok=True)
-            geo = por_nombre.get(a['cuerpo'], root) if a['cuerpo'] else root
             ext = a['ext']
-            if ext == 'stl':
-                opts = em.createSTLExportOptions(geo, ruta)
-            elif ext == '3mf':
-                opts = em.createC3MFExportOptions(geo, ruta)
-            elif ext == 'step':
-                opts = em.createSTEPExportOptions(ruta, root)
-            elif ext == 'iges':
-                opts = em.createIGESExportOptions(ruta, root)
+            if a.get('tipo') == 'componente':
+                comp, occ = por_comp[a['cuerpo']]
+                malla, cad = occ, comp          # STL/3MF piden la aparición; STEP/IGES/F3D el componente
+            elif a.get('tipo') == 'cuerpo':
+                malla, cad = por_nombre[a['cuerpo']], root
             else:
-                opts = em.createFusionArchiveExportOptions(ruta)
+                malla, cad = root, root
+            if ext == 'stl':
+                opts = em.createSTLExportOptions(malla, ruta)
+            elif ext == '3mf':
+                opts = em.createC3MFExportOptions(malla, ruta)
+            elif ext == 'step':
+                opts = em.createSTEPExportOptions(ruta, cad)
+            elif ext == 'iges':
+                opts = em.createIGESExportOptions(ruta, cad)
+            else:
+                opts = em.createFusionArchiveExportOptions(ruta, cad)
             em.execute(opts)
             hechos.append(a['relativa'])
         except Exception as e:
@@ -198,13 +238,24 @@ def accion_exportar(p):
     enviar('progreso', {'hecho': total, 'total': total, 'archivo': ''})
 
     # 3. El diseño recuerda su proyecto para la próxima vez
-    recordar = {k: p.get(k) for k in ('destino', 'codigo', 'carpeta', 'formatos', 'completa', 'por_cuerpos')}
+    recordar = {k: p.get(k) for k in ('destino', 'codigo', 'carpeta', 'formatos', 'completa', 'por_cuerpos', 'por_componentes')}
     recordar['pieza'] = pieza
     guardar_recordado(d, recordar)
 
     return {'ok': len(hechos), 'archivos': hechos, 'archivados': len(movidos),
             'carpeta_archivo': nucleo.carpeta_archivo(destino),
             'errores': errores, 'base': base, 'version': nucleo.texto_version(version)}
+
+
+def accion_elegir_carpeta(p):
+    dlg = ui.createFolderDialog()
+    dlg.title = 'Elige la carpeta donde exportar'
+    inicial = p.get('inicial') or ''
+    if inicial and os.path.isdir(inicial):
+        dlg.initialDirectory = inicial
+    if dlg.showDialog() == adsk.core.DialogResults.DialogOK:
+        return {'carpeta': dlg.folder}
+    return {'carpeta': ''}
 
 
 def accion_abrir(p):
@@ -224,6 +275,7 @@ ACCIONES = {
     'plan': accion_plan,
     'exportar': accion_exportar,
     'abrir': accion_abrir,
+    'elegir_carpeta': accion_elegir_carpeta,
     'contacto': accion_contacto,
 }
 

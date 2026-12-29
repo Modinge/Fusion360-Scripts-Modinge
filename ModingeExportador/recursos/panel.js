@@ -7,7 +7,8 @@
   var datos = null;              // lo que devuelve «iniciar»
   var estado = {
     destino: 'cliente',          // cliente | cults3d | qvapay
-    modoVersion: 'nueva',        // nueva | repetir
+    modoVersion: 'nueva',        // nueva | repetir | manual
+    carpetaLibre: '',            // otra carpeta elegida con el botón de carpeta
     formatos: ['step', 'stl', '3mf']
   };
   var ultimoPlan = null;
@@ -90,7 +91,7 @@
     return (datos[estado.destino] || []).filter(function (m) { return m.carpeta === c; })[0] || null;
   }
   function piezaActual() {
-    var m = modeloElegido();
+    var m = estado.carpetaLibre ? null : modeloElegido();
     return m ? m.pieza : limpiar($('pieza').value);
   }
 
@@ -103,14 +104,17 @@
   }
 
   function argumentos() {
-    var p = proyectoElegido(), m = modeloElegido();
+    var p = proyectoElegido(), m = estado.carpetaLibre ? null : modeloElegido();
     return {
       destino: estado.destino,
       codigo: estado.destino === 'cliente' && p ? p.codigo : '',
-      carpeta: estado.destino === 'cliente' ? (p ? p.carpeta : '') : (m ? m.carpeta : ''),
+      carpeta: estado.carpetaLibre || (estado.destino === 'cliente' ? (p ? p.carpeta : '') : (m ? m.carpeta : '')),
+      carpeta_libre: !!estado.carpetaLibre,
       pieza: piezaActual(),
       version_modelo: m ? m.version : 1,
       modo_version: estado.modoVersion,
+      version_manual: estado.modoVersion === 'manual' ? $('v-manual').value : '',
+      por_componentes: $('por-componentes').checked,
       formatos: estado.formatos.slice(),
       completa: $('completa').checked,
       por_cuerpos: $('por-cuerpos').checked
@@ -119,8 +123,10 @@
 
   function pintarCajetin(plan) {
     var p = proyectoElegido(), cli = estado.destino === 'cliente';
-    $('c-proyecto').textContent = cli ? (p ? p.codigo : '—') : 'ModInge';
-    $('c-cliente').textContent = cli ? (p ? p.cliente : '—') : (estado.destino === 'qvapay' ? 'QvaPay' : 'Cults3D');
+    var codigo = plan && plan.codigo ? plan.codigo : (p ? p.codigo : '');
+    var cliente = p && (!estado.carpetaLibre || codigo === p.codigo) ? p.cliente : '';
+    $('c-proyecto').textContent = cli ? (codigo || '—') : 'ModInge';
+    $('c-cliente').textContent = cli ? (cliente || '—') : (estado.destino === 'qvapay' ? 'QvaPay' : 'Cults3D');
     $('c-pieza').textContent = piezaActual() || '—';
     var v = plan ? plan.version : '—';
     var ex = plan ? plan.existentes : [];
@@ -136,10 +142,11 @@
     var cli = estado.destino === 'cliente';
     var ex = plan.existentes || [];
     var ultima = ex.length ? ex[ex.length - 1] : null;
-    $('v-nueva').textContent = cli ? ('Nueva ' + (estado.modoVersion === 'nueva' ? plan.version : (ultima ? 'v' + String(parseInt(ultima.slice(1), 10) + 1).padStart(2, '0') : 'v01'))) : 'Versión del modelo';
+    var siguiente = ultima ? 'v' + String(parseInt(ultima.slice(1), 10) + 1).padStart(2, '0') : 'v01';
+    $('v-nueva').textContent = cli ? 'Nueva ' + siguiente : 'Del modelo';
     $('v-repetir').textContent = ultima ? 'Repetir ' + ultima : 'Repetir';
     $('v-repetir').disabled = !cli || !ultima;
-    $('campo-version').hidden = !cli;
+    if (estado.modoVersion !== 'manual') $('v-manual').placeholder = plan.version.slice(1);
 
     // árbol de carpetas
     var base = plan.base || '';
@@ -164,8 +171,9 @@
     $('archivar-titulo').textContent = 'Antes se moverán ' + n + ' archivo' + (n === 1 ? '' : 's') + ' anterior' + (n === 1 ? '' : 'es') + ' a ' + plan.carpeta_archivo;
     $('archivar-lista').textContent = plan.archivar.join('\n');
 
-    var falta = !plan.pieza ? 'Escribe el nombre de la pieza.' : (cli && !proyectoElegido() ? 'Elige un proyecto.' : '');
-    $('nota').textContent = falta || (n ? 'Nada se borra: lo anterior queda en ' + plan.carpeta_archivo + '.' : '');
+    var falta = !plan.pieza ? 'Escribe el nombre de la pieza.' : (cli && !proyectoElegido() && !estado.carpetaLibre ? 'Elige un proyecto o una carpeta.' : '');
+    var aviso = cli && estado.carpetaLibre && !plan.codigo ? 'Esa carpeta no es de un proyecto MOD-: los nombres irán sin código. ' : '';
+    $('nota').textContent = falta || (aviso + (n ? 'Nada se borra: lo anterior queda en ' + plan.carpeta_archivo + '.' : ''));
     $('nota').className = falta ? 'nota falta' : 'nota';
     var total = plan.archivos.length;
     $('exportar').disabled = !!falta || total === 0 || (datos && !datos.hay_diseno);
@@ -191,8 +199,29 @@
     $('campo-proyecto').hidden = !cli;
     $('campo-modelo').hidden = cli;
     if (!cli) rellenarModelos();
-    $('campo-pieza').hidden = !cli && !!modeloElegido();
-    if (!cli) { estado.modoVersion = 'nueva'; }
+    ponerCarpetaLibre('');
+    if (!cli && estado.modoVersion === 'repetir') ponerModo('nueva');
+  }
+
+  function ponerCarpetaLibre(ruta) {
+    estado.carpetaLibre = ruta || '';
+    $('carpeta-libre').hidden = !estado.carpetaLibre;
+    $('carpeta-libre-ruta').textContent = estado.carpetaLibre;
+    $('proyecto').disabled = $('modelo').disabled = !!estado.carpetaLibre;
+    $('campo-pieza').hidden = estado.destino !== 'cliente' && !estado.carpetaLibre && !!modeloElegido();
+    actualizar();
+  }
+  function buscarCarpeta() {
+    var p = proyectoElegido(), m = modeloElegido();
+    var inicial = estado.carpetaLibre || (estado.destino === 'cliente' ? (p ? p.carpeta : datos && datos.raiz_freelance) : (m ? m.carpeta : datos && datos['raiz_' + estado.destino])) || '';
+    llamar('elegir_carpeta', { inicial: inicial }).then(function (r) { if (r && r.carpeta) ponerCarpetaLibre(r.carpeta); });
+  }
+  function ponerModo(modo) {
+    estado.modoVersion = modo;
+    $('v-nueva').setAttribute('aria-pressed', String(modo === 'nueva'));
+    $('v-repetir').setAttribute('aria-pressed', String(modo === 'repetir'));
+    $('v-manual-caja').setAttribute('aria-pressed', String(modo === 'manual'));
+    if (modo !== 'manual') $('v-manual').value = '';
     actualizar();
   }
 
@@ -201,11 +230,19 @@
   });
   $('proyecto').onchange = actualizar;
   $('modelo').onchange = function () { $('campo-pieza').hidden = !!modeloElegido(); actualizar(); };
+  $('buscar-proyecto').onclick = $('buscar-modelo').onclick = buscarCarpeta;
+  $('quitar-carpeta').onclick = function () { ponerCarpetaLibre(''); };
+  $('por-componentes').onchange = actualizar;
+  $('v-manual').oninput = function () {
+    var t = $('v-manual').value.replace(/\D/g, '').slice(0, 3);
+    if (t !== $('v-manual').value) $('v-manual').value = t;
+    if (t && parseInt(t, 10) > 0) ponerModo('manual'); else if (!t) ponerModo('nueva');
+  };
   $('pieza').oninput = actualizar;
   $('completa').onchange = actualizar;
   $('por-cuerpos').onchange = actualizar;
-  $('v-nueva').onclick = function () { estado.modoVersion = 'nueva'; presionar($('v-nueva').parentNode, $('v-nueva')); actualizar(); };
-  $('v-repetir').onclick = function () { estado.modoVersion = 'repetir'; presionar($('v-repetir').parentNode, $('v-repetir')); actualizar(); };
+  $('v-nueva').onclick = function () { ponerModo('nueva'); };
+  $('v-repetir').onclick = function () { ponerModo('repetir'); };
   document.querySelectorAll('#formatos .chip').forEach(function (b) {
     b.onclick = function () {
       var f = b.getAttribute('data-f'), i = estado.formatos.indexOf(f);
@@ -256,6 +293,9 @@
     d.proyectos.forEach(function (p) { sel.appendChild(opcion(p.carpeta, p.codigo + ' · ' + p.proyecto.replace(/-/g, ' ') + ' (' + p.cliente + ')')); });
     $('txt-cuerpos').textContent = 'Cuerpo por cuerpo (' + d.cuerpos.length + ')';
     $('por-cuerpos').disabled = d.cuerpos.length < 2;
+    var nc = (d.componentes || []).length;
+    $('txt-componentes').textContent = 'Componente por componente (' + nc + ')';
+    $('por-componentes').disabled = nc < 1;
 
     var r = d.recordado;
     if (r) {                                   // el diseño recuerda su proyecto
@@ -268,8 +308,13 @@
       }
       $('completa').checked = r.completa !== false;
       $('por-cuerpos').checked = !!r.por_cuerpos && d.cuerpos.length >= 2;
-      if (r.destino === 'cliente') { sel.value = r.carpeta || ''; ponerDestino('cliente'); }
-      else { ponerDestino(r.destino || 'cults3d'); $('modelo').value = r.carpeta || ''; $('campo-pieza').hidden = !!modeloElegido(); actualizar(); }
+      $('por-componentes').checked = !!r.por_componentes && nc >= 1;
+      var dest = r.destino || 'cliente';
+      ponerDestino(dest);
+      var lista = dest === 'cliente' ? d.proyectos : (d[dest] || []);
+      var enLista = lista.some(function (x) { return x.carpeta === r.carpeta; });
+      if (enLista) { $(dest === 'cliente' ? 'proyecto' : 'modelo').value = r.carpeta; ponerCarpetaLibre(''); }
+      else if (r.carpeta) ponerCarpetaLibre(r.carpeta);  // el diseño recuerda una carpeta elegida a mano
     } else {
       $('pieza').value = d.pieza_sugerida || '';
       ponerDestino('cliente');
@@ -282,7 +327,7 @@
     proyectos: [{ codigo: 'MOD-2026-010', cliente: 'Walter Dario Pintos', proyecto: 'Sillin', carpeta: 'D:\\Freelance\\MOD-2026-010_Walter-Dario-Pintos_Sillin' }],
     cults3d: [{ pieza: 'Ford-Fusion-Snorkel', version: 1, carpeta: 'D:\\ModInge\\modelos-cults3d\\ModInge_Ford-Fusion-Snorkel_v01' }],
     qvapay: [], recordado: { destino: 'cliente', carpeta: 'D:\\Freelance\\MOD-2026-010_Walter-Dario-Pintos_Sillin', pieza: 'Sillin', formatos: ['step', 'stl', '3mf'], completa: true, por_cuerpos: false }, diseno: 'Sillin v3', pieza_sugerida: 'Sillin',
-    cuerpos: ['Carcasa', 'Interior', 'Tapa'], hay_diseno: true, fecha: '2026-12-29', autor: 'R. Díaz Savón'
+    cuerpos: ['Carcasa', 'Interior', 'Tapa'], componentes: ['Carcasa', 'Tapa'], hay_diseno: true, fecha: '2026-12-29', autor: 'R. Díaz Savón'
   };
 
   var intentos = 0;
@@ -295,15 +340,16 @@
       window.adsk = { fusionSendData: function (accion, t) {
         var a = JSON.parse(t), r = { _id: a._id };
         if (accion === 'plan') {
-          var v = a.destino === 'cliente' ? (a.modo_version === 'nueva' ? 'v04' : 'v03') : 'v01';
+          var v = a.version_manual ? 'v' + String(parseInt(a.version_manual, 10)).padStart(2, '0') : a.destino === 'cliente' ? (a.modo_version === 'nueva' ? 'v04' : 'v03') : 'v01';
           var cod = a.codigo, p = a.pieza || 'Pieza', lst = [];
           a.formatos.forEach(function (f) {
             var sub = a.destino !== 'cliente' ? '' : (['step', 'iges', 'f3d'].indexOf(f) >= 0 ? '01_CAD\\' : '02_Fabricacion\\') + f.toUpperCase() + '\\';
             var nom = function (c) { return a.destino === 'cliente' ? cod + '_' + p + (c ? '-' + c : '') + '_' + v + '.' + f : 'ModInge_' + p + '_' + v + (c ? '_' + c : '') + '.' + f; };
-            if (a.completa || ['step', 'iges', 'f3d'].indexOf(f) >= 0) lst.push(sub + nom(''));
+            if (a.completa) lst.push(sub + nom(''));
+            if (a.por_componentes) MUESTRA.componentes.forEach(function (c) { lst.push(sub + nom(c)); });
             if (a.por_cuerpos && ['stl', '3mf'].indexOf(f) >= 0) MUESTRA.cuerpos.forEach(function (c) { lst.push(sub + nom(c)); });
           });
-          Object.assign(r, { pieza: p, base: a.carpeta || 'D:\\ModInge\\modelos-cults3d\\ModInge_' + p + '_v01', version: v, existentes: a.destino === 'cliente' ? ['v03'] : [], archivos: lst,
+          Object.assign(r, { codigo: cod, pieza: p, base: a.carpeta || 'D:\\ModInge\\modelos-cults3d\\ModInge_' + p + '_v01', version: v, existentes: a.destino === 'cliente' ? ['v03'] : [], archivos: lst,
             archivar: a.destino === 'cliente' ? ['02_Fabricacion\\STL\\MOD-2026-010_Sillin_v03.stl', '02_Fabricacion\\3MF\\MOD-2026-010_Sillin_v03.3mf'] : [],
             carpeta_archivo: a.destino === 'cliente' ? '99_Archivo' : 'versiones-anteriores' });
         } else if (accion === 'exportar') {

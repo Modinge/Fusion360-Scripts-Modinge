@@ -3,6 +3,8 @@
 Nombres según el manual de identidad (lámina 10):
   Proyecto de cliente:  MOD-AAAA-NNN_Pieza_vNN.ext   (cuerpos: MOD-AAAA-NNN_Pieza-Cuerpo_vNN.ext)
   Modelo de tienda:     ModInge_Pieza_vNN.ext        (cuerpos: ModInge_Pieza_vNN_Cuerpo.ext)
+Componentes y cuerpos se añaden a la pieza: Pieza-Componente, Pieza-Componente-Cuerpo.
+Si se elige una carpeta que no es de un proyecto MOD-, el nombre va sin código: Pieza_vNN.ext.
 Carpetas (lámina 10.3): STEP, IGES y F3D en 01_CAD\\<EXT>; STL y 3MF en 02_Fabricacion\\<EXT>.
 Nunca se sobrescribe ni se borra: lo que ya existe de esa pieza se mueve antes a
 99_Archivo (proyectos) o a versiones-anteriores (modelos de tienda).
@@ -15,8 +17,8 @@ import shutil
 import unicodedata
 
 FORMATOS = ['step', 'iges', 'f3d', 'stl', '3mf']
-FORMATOS_CAD = ('step', 'iges', 'f3d')          # solo la pieza completa
-FORMATOS_MALLA = ('stl', '3mf')                  # pieza completa y/o cuerpo por cuerpo
+FORMATOS_CAD = ('step', 'iges', 'f3d')          # pieza completa y componentes (no cuerpos sueltos)
+FORMATOS_MALLA = ('stl', '3mf')                  # pieza completa, componentes y cuerpos
 
 RE_PROYECTO = re.compile(r'^(MOD-\d{4}-\d{3})_(.+?)_(.+)$')
 RE_MODELO = re.compile(r'^ModInge_(.+)_v(\d{2,})$')
@@ -40,7 +42,7 @@ def texto_version(n):
 def nombre_archivo(destino, codigo, pieza, version, ext, cuerpo=None):
     v = texto_version(version)
     if destino == 'cliente':
-        base = '%s_%s%s_%s' % (codigo, pieza, ('-' + cuerpo) if cuerpo else '', v)
+        base = '%s%s%s_%s' % ((codigo + '_') if codigo else '', pieza, ('-' + cuerpo) if cuerpo else '', v)
     else:
         base = 'ModInge_%s_%s%s' % (pieza, v, ('_' + cuerpo) if cuerpo else '')
     return '%s.%s' % (base, ext.lower())
@@ -64,7 +66,8 @@ def patron_pieza(destino, codigo, pieza, ext):
     """Archivos que son de esta pieza (cualquier versión y cuerpo) con esa extensión."""
     e = re.escape(ext.lower())
     if destino == 'cliente':
-        return re.compile(r'^%s_%s(-[^_]+)?_v(\d{2,})\.%s$' % (re.escape(codigo), re.escape(pieza), e), re.I)
+        prefijo = (re.escape(codigo) + '_') if codigo else ''
+        return re.compile(r'^%s%s(-[^_]+)?_v(\d{2,})\.%s$' % (prefijo, re.escape(pieza), e), re.I)
     return re.compile(r'^ModInge_%s_v(\d{2,})(_[^.]+)?\.%s$' % (re.escape(pieza), e), re.I)
 
 
@@ -159,29 +162,32 @@ def siguiente_version(destino, base, codigo, pieza):
 
 # ---------------------------------------------------------------- plan
 
-def planificar(destino, base, codigo, pieza, version, formatos, completa=True, cuerpos=None):
+def planificar(destino, base, codigo, pieza, version, formatos, completa=True, cuerpos=None, componentes=None):
     """Qué se va a escribir y qué se va a archivar antes.
 
     destino: 'cliente' o 'tienda'.  base: carpeta del proyecto o del modelo.
+    componentes: nombres ya limpios de los componentes (todos los formatos).
     cuerpos: nombres ya limpios de los cuerpos (solo STL/3MF).
     """
     cuerpos = cuerpos or []
+    componentes = componentes or []
     archivos, usados = [], set()
     for ext in [f for f in FORMATOS if f in formatos]:
         sub = subcarpeta(destino, ext)
         piezas = []
-        if completa or ext in FORMATOS_CAD:
-            piezas.append(None)
+        if completa:
+            piezas.append((None, 'completa'))
+        piezas.extend((c, 'componente') for c in componentes)
         if ext in FORMATOS_MALLA:
-            piezas.extend(cuerpos)
-        for cuerpo in piezas:
+            piezas.extend((c, 'cuerpo') for c in cuerpos)
+        for cuerpo, tipo in piezas:
             nombre = nombre_archivo(destino, codigo, pieza, version, ext, cuerpo)
             n = 2
             while nombre.lower() in usados:      # dos cuerpos con el mismo nombre
                 nombre = nombre_archivo(destino, codigo, pieza, version, ext, '%s-%d' % (cuerpo or 'Pieza', n))
                 n += 1
             usados.add(nombre.lower())
-            archivos.append({'ext': ext, 'cuerpo': cuerpo, 'nombre': nombre,
+            archivos.append({'ext': ext, 'cuerpo': cuerpo, 'tipo': tipo, 'nombre': nombre,
                              'relativa': os.path.join(sub, nombre),
                              'ruta': os.path.join(base, sub, nombre)})
     archivar = []
