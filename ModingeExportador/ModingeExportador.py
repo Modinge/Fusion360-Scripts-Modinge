@@ -67,6 +67,28 @@ def guardar_recordado(d, valor):
         pass
 
 
+# Lista de cuerpos y componentes guardada: recorrer el ensamble en cada tecla era lo lento.
+# Se calcula al abrir el panel y otra vez justo antes de exportar.
+_cache = {}
+
+
+def refrescar_cache(d):
+    _cache['cuerpos'] = cuerpos_visibles(d) if d else []
+    _cache['componentes'] = componentes_visibles(d) if d else []
+
+
+def cuerpos_guardados(d):
+    if 'cuerpos' not in _cache:
+        refrescar_cache(d)
+    return _cache['cuerpos']
+
+
+def componentes_guardados(d):
+    if 'componentes' not in _cache:
+        refrescar_cache(d)
+    return _cache['componentes']
+
+
 def cuerpos_visibles(d):
     """Cuerpos visibles del diseño (raíz y componentes visibles), con nombre limpio y único."""
     res, usados = [], set()
@@ -121,6 +143,7 @@ def base_de(cfg, p):
 def accion_iniciar(_):
     cfg = ajustes()
     d = diseno()
+    refrescar_cache(d)
     nombre_diseno = d.parentDocument.name if d and d.parentDocument else ''
     return {
         'proyectos': nucleo.listar_proyectos(cfg['freelance'], cfg['datos_panel']),
@@ -129,8 +152,8 @@ def accion_iniciar(_):
         'recordado': leer_recordado(d) if d else None,
         'diseno': nombre_diseno,
         'pieza_sugerida': nucleo.limpiar(nombre_diseno.split(' v')[0]) if nombre_diseno else '',
-        'cuerpos': [n for n, _ in cuerpos_visibles(d)] if d else [],
-        'componentes': [n for n, _, _ in componentes_visibles(d)] if d else [],
+        'cuerpos': [n for n, _ in cuerpos_guardados(d)],
+        'componentes': [n for n, _, _ in componentes_guardados(d)],
         'hay_diseno': bool(d),
         'fecha': datetime.date.today().isoformat(),
         'autor': cfg['autor'],
@@ -159,12 +182,15 @@ def preparar(p):
         siguiente = (max(existentes) + 1) if existentes else 1
         version = siguiente if p.get('modo_version', 'nueva') == 'nueva' else (max(existentes) if existentes else 1)
     cuerpos, componentes = [], []
-    if p.get('por_cuerpos') and diseno():
-        cuerpos = [n for n, _ in cuerpos_visibles(diseno())]
-    if p.get('por_componentes') and diseno():
-        componentes = [n for n, _, _ in componentes_visibles(diseno())]
+    d = diseno()
+    if p.get('por_cuerpos') and d:
+        cuerpos = [n for n, _ in cuerpos_guardados(d)]
+    if p.get('por_componentes') and d:
+        componentes = [n for n, _, _ in componentes_guardados(d)]
+    fecha = datetime.date.today().isoformat() if p.get('con_fecha') else ''
     plan = nucleo.planificar(destino, base, codigo, pieza, version, p.get('formatos', []),
-                             completa=p.get('completa', True), cuerpos=cuerpos, componentes=componentes)
+                             completa=p.get('completa', True), cuerpos=cuerpos, componentes=componentes,
+                             fecha=fecha)
     plan['codigo'] = codigo
     return cfg, destino, pieza, base, version, existentes, plan
 
@@ -191,6 +217,7 @@ def accion_exportar(p):
     d = diseno()
     if not d:
         return {'ok': 0, 'errores': ['No hay ningún diseño abierto.']}
+    refrescar_cache(d)          # por si cambiaste algo en el diseño con el panel abierto
     cfg, destino, pieza, base, version, _, plan = preparar(p)
     if not pieza:
         return {'ok': 0, 'errores': ['Falta el nombre de la pieza.']}
@@ -203,8 +230,8 @@ def accion_exportar(p):
     # 2. Exportar
     em = d.exportManager
     root = d.rootComponent
-    por_nombre = dict(cuerpos_visibles(d)) if p.get('por_cuerpos') else {}
-    por_comp = {n: (c, o) for n, c, o in componentes_visibles(d)} if p.get('por_componentes') else {}
+    por_nombre = dict(cuerpos_guardados(d))
+    por_comp = {n: (c, o) for n, c, o in componentes_guardados(d)}
     hechos = []
     total = len(plan['archivos'])
     for i, a in enumerate(plan['archivos'], 1):
@@ -241,7 +268,7 @@ def accion_exportar(p):
     enviar('progreso', {'hecho': total, 'total': total, 'archivo': ''})
 
     # 3. El diseño recuerda su proyecto para la próxima vez
-    recordar = {k: p.get(k) for k in ('destino', 'codigo', 'carpeta', 'formatos', 'completa', 'por_cuerpos', 'por_componentes')}
+    recordar = {k: p.get(k) for k in ('destino', 'codigo', 'carpeta', 'formatos', 'completa', 'por_cuerpos', 'por_componentes', 'con_fecha')}
     recordar['pieza'] = pieza
     guardar_recordado(d, recordar)
 

@@ -115,6 +115,7 @@
       modo_version: estado.modoVersion,
       version_manual: estado.modoVersion === 'manual' ? $('v-manual').value : '',
       por_componentes: $('por-componentes').checked,
+      con_fecha: $('con-fecha').checked,
       formatos: estado.formatos.slice(),
       completa: $('completa').checked,
       por_cuerpos: $('por-cuerpos').checked
@@ -233,6 +234,7 @@
   $('buscar-proyecto').onclick = $('buscar-modelo').onclick = buscarCarpeta;
   $('quitar-carpeta').onclick = function () { ponerCarpetaLibre(''); };
   $('por-componentes').onchange = actualizar;
+  $('con-fecha').onchange = actualizar;
   $('v-manual').oninput = function () {
     var t = $('v-manual').value.replace(/\D/g, '').slice(0, 3);
     if (t !== $('v-manual').value) $('v-manual').value = t;
@@ -293,6 +295,7 @@
     d.proyectos.forEach(function (p) { sel.appendChild(opcion(p.carpeta, p.codigo + ' · ' + p.proyecto.replace(/-/g, ' ') + ' (' + p.cliente + ')')); });
     $('txt-cuerpos').textContent = 'Cuerpo por cuerpo (' + d.cuerpos.length + ')';
     $('por-cuerpos').disabled = d.cuerpos.length < 2;
+    $('txt-fecha').textContent = 'Poner la fecha después de la versión (_' + d.fecha + ')';
     var nc = (d.componentes || []).length;
     $('txt-componentes').textContent = 'Componente por componente (' + nc + ')';
     $('por-componentes').disabled = nc < 1;
@@ -309,6 +312,7 @@
       $('completa').checked = r.completa !== false;
       $('por-cuerpos').checked = !!r.por_cuerpos && d.cuerpos.length >= 2;
       $('por-componentes').checked = !!r.por_componentes && nc >= 1;
+      if (typeof r.con_fecha === 'boolean') $('con-fecha').checked = r.con_fecha;
       var dest = r.destino || 'cliente';
       ponerDestino(dest);
       var lista = dest === 'cliente' ? d.proyectos : (d[dest] || []);
@@ -344,7 +348,8 @@
           var cod = a.codigo, p = a.pieza || 'Pieza', lst = [];
           a.formatos.forEach(function (f) {
             var sub = a.destino !== 'cliente' ? '' : (['step', 'iges', 'f3d'].indexOf(f) >= 0 ? '01_CAD\\' : '02_Fabricacion\\') + f.toUpperCase() + '\\';
-            var nom = function (c) { return a.destino === 'cliente' ? cod + '_' + p + (c ? '-' + c : '') + '_' + v + '.' + f : 'ModInge_' + p + '_' + v + (c ? '_' + c : '') + '.' + f; };
+            var vf = v + (a.con_fecha ? '_' + MUESTRA.fecha : '');
+            var nom = function (c) { return a.destino === 'cliente' ? cod + '_' + p + (c ? '-' + c : '') + '_' + vf + '.' + f : 'ModInge_' + p + '_' + vf + (c ? '_' + c : '') + '.' + f; };
             if (a.completa) lst.push(sub + nom(''));
             if (a.por_componentes) MUESTRA.componentes.forEach(function (c) { lst.push(sub + nom(c)); });
             if (a.por_cuerpos && ['stl', '3mf'].indexOf(f) >= 0) MUESTRA.cuerpos.forEach(function (c) { lst.push(sub + nom(c)); });

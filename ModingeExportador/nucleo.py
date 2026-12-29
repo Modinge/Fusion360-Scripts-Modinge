@@ -4,6 +4,7 @@ Nombres según el manual de identidad (lámina 10):
   Proyecto de cliente:  MOD-AAAA-NNN_Pieza_vNN.ext   (cuerpos: MOD-AAAA-NNN_Pieza-Cuerpo_vNN.ext)
   Modelo de tienda:     ModInge_Pieza_vNN.ext        (cuerpos: ModInge_Pieza_vNN_Cuerpo.ext)
 Componentes y cuerpos se añaden a la pieza: Pieza-Componente, Pieza-Componente-Cuerpo.
+Con la casilla de fecha, la fecha va justo después de la versión: Pieza_v04_2026-12-29.ext.
 Si se elige una carpeta que no es de un proyecto MOD-, el nombre va sin código: Pieza_vNN.ext.
 Carpetas (lámina 10.3): STEP, IGES y F3D en 01_CAD\\<EXT>; STL y 3MF en 02_Fabricacion\\<EXT>.
 Nunca se sobrescribe ni se borra: lo que ya existe de esa pieza se mueve antes a
@@ -39,8 +40,8 @@ def texto_version(n):
     return 'v%02d' % int(n)
 
 
-def nombre_archivo(destino, codigo, pieza, version, ext, cuerpo=None):
-    v = texto_version(version)
+def nombre_archivo(destino, codigo, pieza, version, ext, cuerpo=None, fecha=''):
+    v = texto_version(version) + (('_' + fecha) if fecha else '')
     if destino == 'cliente':
         base = '%s%s%s_%s' % ((codigo + '_') if codigo else '', pieza, ('-' + cuerpo) if cuerpo else '', v)
     else:
@@ -67,7 +68,7 @@ def patron_pieza(destino, codigo, pieza, ext):
     e = re.escape(ext.lower())
     if destino == 'cliente':
         prefijo = (re.escape(codigo) + '_') if codigo else ''
-        return re.compile(r'^%s%s(-[^_]+)?_v(\d{2,})\.%s$' % (prefijo, re.escape(pieza), e), re.I)
+        return re.compile(r'^%s%s(-[^_]+)?_v(\d{2,})(_\d{4}-\d{2}-\d{2})?\.%s$' % (prefijo, re.escape(pieza), e), re.I)
     return re.compile(r'^ModInge_%s_v(\d{2,})(_[^.]+)?\.%s$' % (re.escape(pieza), e), re.I)
 
 
@@ -162,7 +163,8 @@ def siguiente_version(destino, base, codigo, pieza):
 
 # ---------------------------------------------------------------- plan
 
-def planificar(destino, base, codigo, pieza, version, formatos, completa=True, cuerpos=None, componentes=None):
+def planificar(destino, base, codigo, pieza, version, formatos, completa=True, cuerpos=None, componentes=None,
+               fecha=''):
     """Qué se va a escribir y qué se va a archivar antes.
 
     destino: 'cliente' o 'tienda'.  base: carpeta del proyecto o del modelo.
@@ -181,10 +183,10 @@ def planificar(destino, base, codigo, pieza, version, formatos, completa=True, c
         if ext in FORMATOS_MALLA:
             piezas.extend((c, 'cuerpo') for c in cuerpos)
         for cuerpo, tipo in piezas:
-            nombre = nombre_archivo(destino, codigo, pieza, version, ext, cuerpo)
+            nombre = nombre_archivo(destino, codigo, pieza, version, ext, cuerpo, fecha)
             n = 2
             while nombre.lower() in usados:      # dos cuerpos con el mismo nombre
-                nombre = nombre_archivo(destino, codigo, pieza, version, ext, '%s-%d' % (cuerpo or 'Pieza', n))
+                nombre = nombre_archivo(destino, codigo, pieza, version, ext, '%s-%d' % (cuerpo or 'Pieza', n), fecha)
                 n += 1
             usados.add(nombre.lower())
             archivos.append({'ext': ext, 'cuerpo': cuerpo, 'tipo': tipo, 'nombre': nombre,

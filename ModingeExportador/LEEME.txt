@@ -1,4 +1,4 @@
-EXPORTADOR MODINGE (uso interno)  ·  v1.1.0
+EXPORTADOR MODINGE (uso interno)  ·  v1.2.0
 ============================================
 
 Qué hace
@@ -9,6 +9,8 @@ Qué hace
     Proyecto:  MOD-AAAA-NNN_Pieza_vNN.ext   (cuerpos: MOD-AAAA-NNN_Pieza-Cuerpo_vNN.ext)
                STEP/IGES/F3D en 01_CAD\<EXT>, STL/3MF en 02_Fabricacion\<EXT>
     Tiendas:   ModInge_Pieza_vNN.ext        (cuerpos: ModInge_Pieza_vNN_Cuerpo.ext)
+- Casilla de fecha (opcional): pone la fecha AAAA-MM-DD justo después de la versión,
+  por ejemplo MOD-2026-010_Sillin_v04_2026-12-29.stl. El diseño recuerda si la usas.
 - Puedes escribir otra versión a mano en «Otra: v__».
 - Con el botón de carpeta, al lado de la lista, eliges otra carpeta. Si su nombre empieza
   por MOD-AAAA-NNN se usa ese código; si no, el del proyecto elegido o ninguno (Pieza_vNN).
